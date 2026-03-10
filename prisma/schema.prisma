@@ -1,0 +1,53 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id        String        @id @default(uuid())
+  balance   Decimal       @default(0.00) @db.Decimal(15, 2)
+  currency  String        @default("USD")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  credits   LedgerEntry[] @relation("CreditAccount")
+  debits    LedgerEntry[] @relation("DebitAccount")
+}
+
+model Transaction {
+  id             String        @id @default(uuid())
+  idempotencyKey String        @unique
+  amount         Decimal       @db.Decimal(15, 2)
+  currency       String        @default("USD")
+  status         TxStatus      @default(PENDING)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  entries        LedgerEntry[]
+}
+
+model LedgerEntry {
+  id            String      @id @default(uuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  
+  creditAccountId String
+  creditAccount   Account     @relation("CreditAccount", fields: [creditAccountId], references: [id])
+  
+  debitAccountId  String
+  debitAccount    Account     @relation("DebitAccount", fields: [debitAccountId], references: [id])
+  
+  amount        Decimal     @db.Decimal(15, 2)
+  createdAt     DateTime    @default(now())
+}
+
+enum TxStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
